@@ -2,6 +2,9 @@ name: Build LinkedIn RSS Feed
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "public/index.html"
   schedule:
     - cron: "7,37 * * * *"
 
@@ -54,6 +57,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+        
+        - name: Build RSS feed
+        continue-on-error: true
+        run: npm run build
 
       - name: Install npm dependencies
         run: npm ci
