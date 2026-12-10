@@ -763,7 +763,7 @@ async function extractRawPosts(page, config) {
         .map(({ image, ...rest }) => rest);
     }
 
-    async function captureLaterVideoFrame(video, targetSeconds = 4) {
+    async function captureLaterVideoFrame(video, targetSeconds = 10) {
       try {
         let src =
           video.currentSrc ||
