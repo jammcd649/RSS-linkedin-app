@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const { loadConfig } = require("./config");
@@ -73,6 +74,98 @@ function buildNormalizedItem(rawItem, config, scrapedAt, sortRank) {
   };
 }
 
+function guessExtension(contentType, url) {
+  const ct = String(contentType || "").toLowerCase();
+  if (ct.includes("png")) return ".png";
+  if (ct.includes("webp")) return ".webp";
+  if (ct.includes("gif")) return ".gif";
+  if (/\.png(?:$|\?)/i.test(url)) return ".png";
+  if (/\.webp(?:$|\?)/i.test(url)) return ".webp";
+  if (/\.gif(?:$|\?)/i.test(url)) return ".gif";
+  return ".jpg";
+}
+
+async function downloadImageLocally(remoteUrl, imagesDir, userAgent) {
+  if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl)) {
+    return remoteUrl || null;
+  }
+
+  const hash = crypto.createHash("sha1").update(remoteUrl).digest("hex").slice(0, 16);
+
+  try {
+    const existingFiles = await fs.readdir(imagesDir).catch(() => []);
+    const alreadySaved = existingFiles.find((file) => file.startsWith(hash + "."));
+    if (alreadySaved) {
+      return `./images/${alreadySaved}`;
+    }
+
+    const response = await fetch(remoteUrl, {
+      headers: {
+        "User-Agent": userAgent,
+        Accept: "image/*,*/*;q=0.8"
+      }
+    });
+
+    if (!response.ok) {
+      console.log(`[build] Image download HTTP ${response.status} for ${remoteUrl}`);
+      return remoteUrl;
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType && !contentType.toLowerCase().startsWith("image/")) {
+      return remoteUrl;
+    }
+
+    const ext = guessExtension(contentType, remoteUrl);
+    const filename = `${hash}${ext}`;
+    const fullPath = path.join(imagesDir, filename);
+    const arrayBuffer = await response.arrayBuffer();
+    await fs.writeFile(fullPath, Buffer.from(arrayBuffer));
+    console.log(`[build] Cached image -> public/images/${filename}`);
+    return `./images/${filename}`;
+  } catch (err) {
+    console.log(`[build] Failed to cache image ${remoteUrl}: ${err.message}`);
+    return remoteUrl;
+  }
+}
+
+async function cacheItemImages(items, config) {
+  const imagesDir = path.join(path.dirname(config.outputFile), "images");
+  await fs.mkdir(imagesDir, { recursive: true });
+
+  const updated = [];
+  for (const item of items) {
+    const localImageUrl = item.imageUrl
+      ? await downloadImageLocally(item.imageUrl, imagesDir, config.userAgent)
+      : null;
+
+    const updatedAttachments = [];
+    for (const att of item.attachments || []) {
+      const localThumb = att.thumbnailUrl
+        ? await downloadImageLocally(att.thumbnailUrl, imagesDir, config.userAgent)
+        : null;
+      const localUrl =
+        att.type === "image" && att.url
+          ? await downloadImageLocally(att.url, imagesDir, config.userAgent)
+          : att.url;
+
+      updatedAttachments.push({
+        ...att,
+        url: localUrl,
+        thumbnailUrl: localThumb
+      });
+    }
+
+    updated.push({
+      ...item,
+      imageUrl: localImageUrl,
+      attachments: updatedAttachments
+    });
+  }
+
+  return updated;
+}
+
 async function writeOutput(filePath, contents) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, contents, "utf8");
@@ -100,16 +193,18 @@ async function main() {
   }
 
   const mergedItems = mergeFeedItems(previousState.items, normalizedItems, config.maxItems);
+  const cachedItems = await cacheItemImages(mergedItems, config);
+
   const nextState = {
     generatedAt: scrapedAt,
     sourceUrl: config.linkedinCompanyUrl,
-    items: mergedItems
+    items: cachedItems
   };
   const rssXml = buildRssXml({
     title: config.feedTitle,
     link: config.linkedinCompanyUrl,
     description: config.feedDescription,
-    items: mergedItems,
+    items: cachedItems,
     generatedAt: scrapedAt
   });
 
@@ -117,7 +212,7 @@ async function main() {
   await writeOutput(config.outputFile, rssXml);
 
   console.log(`[build] Saved state to ${config.stateFile}`);
-  console.log(`[build] Wrote ${mergedItems.length} items to ${config.outputFile}`);
+  console.log(`[build] Wrote ${cachedItems.length} items to ${config.outputFile}`);
 }
 
 main().catch((error) => {
