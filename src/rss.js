@@ -1,10 +1,10 @@
 function escapeXml(value) {
   return String(value)
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+    .replace(/>/g, "&gt;");
 }
 
 function wrapCdata(value) {
