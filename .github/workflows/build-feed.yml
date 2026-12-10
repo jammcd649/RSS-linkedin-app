@@ -79,7 +79,7 @@ jobs:
 
       - name: Commit updated feed artifacts
         run: |
-          if git diff --quiet -- data/feed.json public/feed.xml; then
+         if git diff --quiet -- data/feed.json public/feed.xml && [ -z "$(git status --porcelain -- public/images)" ]; then
             echo "No feed changes detected."
             exit 0
           fi
@@ -93,7 +93,7 @@ jobs:
             attempts=$((attempts + 1))
             echo "Publishing attempt ${attempts}/${max_attempts}"
 
-            git add data/feed.json public/feed.xml
+          git add data/feed.json public/feed.xml public/images
 
             if ! git diff --cached --quiet; then
               git commit -m "chore: update LinkedIn RSS feed"
