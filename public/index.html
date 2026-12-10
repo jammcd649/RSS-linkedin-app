@@ -18,7 +18,7 @@
     .wrapper {
       width: 100%;
       height: 100%;
-      padding: 24px;
+      padding: 20px;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
@@ -30,7 +30,7 @@
       border-radius: 16px;
       width: 100%;
       height: 100%;
-      padding: 28px 34px;
+      padding: 22px 26px;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
@@ -46,8 +46,8 @@
       -webkit-justify-content: space-between;
       justify-content: space-between;
       border-bottom: 1px solid #334155;
-      padding-bottom: 18px;
-      margin-bottom: 22px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
@@ -56,24 +56,24 @@
       display: flex;
       -webkit-align-items: center;
       align-items: center;
-      font-size: 28px;
+      font-size: 22px;
       font-weight: 700;
     }
     .li-badge {
       background: #0a66c2;
       color: #ffffff;
       font-weight: 800;
-      padding: 4px 12px;
+      padding: 3px 10px;
       border-radius: 6px;
-      font-size: 24px;
-      margin-right: 14px;
+      font-size: 19px;
+      margin-right: 12px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
     .date {
       color: #94a3b8;
-      font-size: 22px;
-      margin-left: 16px;
+      font-size: 18px;
+      margin-left: 12px;
       white-space: nowrap;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
@@ -81,20 +81,22 @@
     .content {
       display: -webkit-flex;
       display: flex;
-      -webkit-flex-direction: column;
-      flex-direction: column;
+      -webkit-flex-direction: row;
+      flex-direction: row;
+      -webkit-align-items: stretch;
+      align-items: stretch;
       -webkit-flex: 1;
       flex: 1;
+      min-height: 0;
       overflow: hidden;
     }
     .post-image-wrap {
-      width: 100%;
-      height: 360px;
-      margin-bottom: 20px;
+      width: 44%;
+      height: 100%;
+      margin-right: 22px;
       background: #0f172a;
       border-radius: 12px;
       border: 1px solid #334155;
-      text-align: center;
       overflow: hidden;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
@@ -102,25 +104,40 @@
     .post-image {
       width: 100%;
       height: 100%;
-      object-fit: contain;
+      object-fit: cover;
+      object-position: center;
+    }
+    .post-text-wrap {
+      -webkit-flex: 1;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-justify-content: flex-start;
+      justify-content: flex-start;
     }
     .post-text {
-      font-size: 30px;
-      line-height: 1.45;
+      font-size: 21px;
+      line-height: 1.42;
       color: #f1f5f9;
       white-space: pre-line;
+      word-wrap: break-word;
       overflow: hidden;
     }
     .footer {
-      margin-top: 18px;
-      padding-top: 14px;
+      margin-top: 14px;
+      padding-top: 12px;
       border-top: 1px solid #334155;
       display: -webkit-flex;
       display: flex;
       -webkit-justify-content: space-between;
       justify-content: space-between;
       color: #94a3b8;
-      font-size: 20px;
+      font-size: 17px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
@@ -140,7 +157,9 @@
         <div class="post-image-wrap" id="imageWrap" style="display:none;">
           <img class="post-image" id="image" referrerpolicy="no-referrer" alt="" />
         </div>
-        <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
+        <div class="post-text-wrap">
+          <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
+        </div>
       </div>
       <div class="footer">
         <span id="counter"></span>
@@ -170,6 +189,16 @@
         .replace(/^View organization page for\s+/i, "")
         .replace(/\s+LinkedIn Posts$/i, "")
         .trim();
+    }
+
+    function fitTextToBox(textEl, containerEl) {
+      var sizes = [22, 20, 18, 16, 15, 14];
+      for (var i = 0; i < sizes.length; i++) {
+        textEl.style.fontSize = sizes[i] + "px";
+        if (textEl.scrollHeight <= containerEl.clientHeight) {
+          break;
+        }
+      }
     }
 
     function loadFeed() {
@@ -251,7 +280,9 @@
       setTimeout(function () {
         document.getElementById("author").textContent = post.author;
         document.getElementById("date").textContent = post.date;
-        document.getElementById("text").textContent = post.text;
+        var textEl = document.getElementById("text");
+        var textWrap = textEl.parentElement;
+        textEl.textContent = post.text;
         document.getElementById("counter").textContent = "Post " + (currentIndex + 1) + " of " + posts.length;
 
         var imgWrap = document.getElementById("imageWrap");
@@ -259,6 +290,7 @@
 
         imgEl.onerror = function () {
           imgWrap.style.display = "none";
+          fitTextToBox(textEl, textWrap);
         };
 
         if (post.image) {
@@ -267,6 +299,8 @@
         } else {
           imgWrap.style.display = "none";
         }
+
+        fitTextToBox(textEl, textWrap);
         card.style.opacity = 1;
       }, 300);
     }
