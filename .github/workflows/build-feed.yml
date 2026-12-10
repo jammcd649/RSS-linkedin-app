@@ -90,6 +90,9 @@ jobs:
             - name: Package Pages artifact
         run: tar -czf /tmp/artifact.tar -C public .
 
+            - name: Package Pages artifact
+        run: tar -czf /tmp/artifact.tar -C public .
+
       - name: Upload Pages artifact
         uses: actions/upload-artifact@v4
         with:
@@ -100,5 +103,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
 
