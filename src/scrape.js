@@ -1126,13 +1126,15 @@ async function scrapeLinkedInPosts(config) {
 
     await autoScroll(page, config);
 
-    const rawPosts = await extractRawPosts(page, config);
+     const rawPosts = await extractRawPosts(page, config);
     const filteredPosts = rawPosts.filter(
       (post) =>
-        post.text ||
-        post.postUrl ||
-        post.imageUrl ||
-        (Array.isArray(post.attachments) && post.attachments.length > 0)
+        !post.sharedByAuthorName &&
+        !post.sharedByAuthorUrl &&
+        (post.text ||
+          post.postUrl ||
+          post.imageUrl ||
+          (Array.isArray(post.attachments) && post.attachments.length > 0))
     );
 
     console.log(`[scrape] Extracted ${filteredPosts.length} candidate posts after filtering.`);
