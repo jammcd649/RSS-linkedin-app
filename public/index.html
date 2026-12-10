@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
   <title>LinkedIn Feed Display</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -17,7 +18,7 @@
     .wrapper {
       width: 100%;
       height: 100%;
-      padding: 28px;
+      padding: 24px;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
@@ -29,7 +30,7 @@
       border-radius: 16px;
       width: 100%;
       height: 100%;
-      padding: 28px 32px;
+      padding: 28px 34px;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
@@ -45,8 +46,8 @@
       -webkit-justify-content: space-between;
       justify-content: space-between;
       border-bottom: 1px solid #334155;
-      padding-bottom: 16px;
-      margin-bottom: 20px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
@@ -55,21 +56,27 @@
       display: flex;
       -webkit-align-items: center;
       align-items: center;
-      font-size: 24px;
+      font-size: 28px;
       font-weight: 700;
     }
     .li-badge {
       background: #0a66c2;
       color: #ffffff;
       font-weight: 800;
-      padding: 4px 10px;
+      padding: 4px 12px;
       border-radius: 6px;
-      font-size: 20px;
-      margin-right: 12px;
+      font-size: 24px;
+      margin-right: 14px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
     }
     .date {
       color: #94a3b8;
-      font-size: 18px;
+      font-size: 22px;
+      margin-left: 16px;
+      white-space: nowrap;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
     }
     .content {
       display: -webkit-flex;
@@ -82,36 +89,38 @@
     }
     .post-image-wrap {
       width: 100%;
-      max-height: 48%;
-      margin-bottom: 18px;
+      height: 360px;
+      margin-bottom: 20px;
+      background: #0f172a;
+      border-radius: 12px;
+      border: 1px solid #334155;
       text-align: center;
+      overflow: hidden;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
     .post-image {
-      max-width: 100%;
-      max-height: 100%;
-      border-radius: 10px;
-      border: 1px solid #334155;
+      width: 100%;
+      height: 100%;
       object-fit: contain;
     }
     .post-text {
-      font-size: 22px;
-      line-height: 1.48;
-      color: #e2e8f0;
+      font-size: 30px;
+      line-height: 1.45;
+      color: #f1f5f9;
       white-space: pre-line;
       overflow: hidden;
     }
     .footer {
-      margin-top: 16px;
-      padding-top: 12px;
+      margin-top: 18px;
+      padding-top: 14px;
       border-top: 1px solid #334155;
       display: -webkit-flex;
       display: flex;
       -webkit-justify-content: space-between;
       justify-content: space-between;
       color: #94a3b8;
-      font-size: 16px;
+      font-size: 20px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
@@ -123,13 +132,13 @@
       <div class="header">
         <div class="brand">
           <span class="li-badge">in</span>
-          <span id="author">LinkedIn Updates</span>
+          <span id="author">Press Red Rentals Limited</span>
         </div>
         <div class="date" id="date">Loading...</div>
       </div>
       <div class="content">
         <div class="post-image-wrap" id="imageWrap" style="display:none;">
-          <img class="post-image" id="image" alt="" />
+          <img class="post-image" id="image" referrerpolicy="no-referrer" alt="" />
         </div>
         <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
       </div>
@@ -155,6 +164,14 @@
       return d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
     }
 
+    function cleanAuthor(raw) {
+      if (!raw) return "Press Red Rentals Limited";
+      return raw
+        .replace(/^View organization page for\s+/i, "")
+        .replace(/\s+LinkedIn Posts$/i, "")
+        .trim();
+    }
+
     function loadFeed() {
       var xhr = new XMLHttpRequest();
       xhr.open("GET", FEED_URL + "?t=" + new Date().getTime(), true);
@@ -165,7 +182,7 @@
             var parser = new DOMParser();
             var doc = parser.parseFromString(xhr.responseText, "text/xml");
             var channelNode = doc.querySelector("channel > title");
-            var channelTitle = channelNode ? channelNode.textContent : "LinkedIn";
+            var channelTitle = channelNode ? channelNode.textContent : "Press Red Rentals Limited";
             var items = doc.querySelectorAll("item");
             var parsed = [];
 
@@ -178,19 +195,23 @@
 
               var meta = temp.querySelector("[data-linkedin-post-meta]");
               var authorAttr = meta ? meta.getAttribute("data-linkedin-author-name") : "";
-              var author = authorAttr || channelTitle.replace(" LinkedIn Posts", "");
+              var author = cleanAuthor(authorAttr || channelTitle);
 
               var pNodes = temp.querySelectorAll("p");
               var lines = [];
               for (var j = 0; j < pNodes.length; j++) {
-                if (!pNodes[j].querySelector("em")) {
+                if (!pNodes[j].querySelector("em") && !pNodes[j].querySelector("a")) {
                   var txt = (pNodes[j].innerText || pNodes[j].textContent || "").trim();
                   if (txt) lines.push(txt);
                 }
               }
 
               var imgNode = temp.querySelector("img");
-              var img = imgNode ? imgNode.getAttribute("src") : "";
+              var figNode = temp.querySelector("figure");
+              var img = (imgNode && imgNode.getAttribute("src")) ||
+                        (figNode && figNode.getAttribute("data-linkedin-attachment-thumbnail-url")) ||
+                        (figNode && figNode.getAttribute("data-linkedin-attachment-url")) || "";
+
               var pubNode = item.querySelector("pubDate");
               var pubDate = pubNode ? pubNode.textContent : "";
               var titleNode = item.querySelector("title");
@@ -235,6 +256,11 @@
 
         var imgWrap = document.getElementById("imageWrap");
         var imgEl = document.getElementById("image");
+
+        imgEl.onerror = function () {
+          imgWrap.style.display = "none";
+        };
+
         if (post.image) {
           imgEl.src = post.image;
           imgWrap.style.display = "block";
