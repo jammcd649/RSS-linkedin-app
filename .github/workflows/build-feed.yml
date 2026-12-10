@@ -122,10 +122,12 @@ jobs:
           echo "Failed to publish feed updates after ${max_attempts} attempts."
           exit 1
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: public
+         - name: Upload Pages artifact
+     uses: actions/upload-pages-artifact@v3
+     with:
+       path: public
+       artifact_name: github-pages
+
 
       - name: Deploy to GitHub Pages
         id: deployment
