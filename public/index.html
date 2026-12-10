@@ -6,188 +6,247 @@
   <title>LinkedIn Feed Display</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    html, body {
+      width: 100%;
+      height: 100%;
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: #0f172a;
       color: #f8fafc;
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       overflow: hidden;
-      padding: 4vh 4vw;
+    }
+    .wrapper {
+      width: 100%;
+      height: 100%;
+      padding: 28px;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
     }
     .card {
       background: #1e293b;
       border: 1px solid #334155;
-      border-radius: 20px;
+      border-radius: 16px;
       width: 100%;
-      max-width: 1100px;
       height: 100%;
-      max-height: 820px;
+      padding: 28px 32px;
+      display: -webkit-flex;
       display: flex;
+      -webkit-flex-direction: column;
       flex-direction: column;
-      padding: 36px 44px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-      transition: opacity 0.5s ease;
+      -webkit-transition: opacity 0.4s ease;
+      transition: opacity 0.4s ease;
     }
     .header {
+      display: -webkit-flex;
       display: flex;
+      -webkit-align-items: center;
       align-items: center;
+      -webkit-justify-content: space-between;
       justify-content: space-between;
       border-bottom: 1px solid #334155;
-      padding-bottom: 20px;
-      margin-bottom: 24px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
     }
     .brand {
+      display: -webkit-flex;
       display: flex;
+      -webkit-align-items: center;
       align-items: center;
-      gap: 14px;
-      font-size: 1.5rem;
+      font-size: 24px;
       font-weight: 700;
     }
     .li-badge {
       background: #0a66c2;
-      color: #fff;
+      color: #ffffff;
       font-weight: 800;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 1.3rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 20px;
+      margin-right: 12px;
     }
     .date {
       color: #94a3b8;
-      font-size: 1.15rem;
+      font-size: 18px;
     }
     .content {
+      display: -webkit-flex;
       display: flex;
-      gap: 32px;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-flex: 1;
       flex: 1;
       overflow: hidden;
-      align-items: center;
+    }
+    .post-image-wrap {
+      width: 100%;
+      max-height: 48%;
+      margin-bottom: 18px;
+      text-align: center;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+    .post-image {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      object-fit: contain;
     }
     .post-text {
-      flex: 1;
-      font-size: 1.55rem;
-      line-height: 1.55;
+      font-size: 22px;
+      line-height: 1.48;
       color: #e2e8f0;
       white-space: pre-line;
       overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 11;
-      -webkit-box-orient: vertical;
-    }
-    .post-image {
-      max-width: 46%;
-      max-height: 100%;
-      border-radius: 14px;
-      object-fit: cover;
-      border: 1px solid #334155;
     }
     .footer {
-      margin-top: 20px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid #334155;
+      display: -webkit-flex;
       display: flex;
+      -webkit-justify-content: space-between;
       justify-content: space-between;
-      align-items: center;
-      color: #64748b;
-      font-size: 1rem;
+      color: #94a3b8;
+      font-size: 16px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
     }
   </style>
 </head>
 <body>
-  <div class="card" id="card">
-    <div class="header">
-      <div class="brand">
-        <span class="li-badge">in</span>
-        <span id="author">Company Updates</span>
+  <div class="wrapper">
+    <div class="card" id="card">
+      <div class="header">
+        <div class="brand">
+          <span class="li-badge">in</span>
+          <span id="author">LinkedIn Updates</span>
+        </div>
+        <div class="date" id="date">Loading...</div>
       </div>
-      <div class="date" id="date">Loading...</div>
-    </div>
-    <div class="content">
-      <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
-      <img class="post-image" id="image" style="display:none;" alt="" />
-    </div>
-    <div class="footer">
-      <span id="counter"></span>
-      <span>Latest Updates</span>
+      <div class="content">
+        <div class="post-image-wrap" id="imageWrap" style="display:none;">
+          <img class="post-image" id="image" alt="" />
+        </div>
+        <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
+      </div>
+      <div class="footer">
+        <span id="counter"></span>
+        <span>Follow us on LinkedIn</span>
+      </div>
     </div>
   </div>
 
   <script>
-    const FEED_URL = "./feed.xml";
-    const SLIDE_SECONDS = 12; // Seconds per post
-    const REFRESH_MINUTES = 15; // Re-fetch feed.xml interval
+    var FEED_URL = "./feed.xml";
+    var SLIDE_SECONDS = 12;
+    var REFRESH_MINUTES = 15;
 
-    let posts = [];
-    let currentIndex = 0;
+    var posts = [];
+    var currentIndex = 0;
 
     function formatDate(dateStr) {
-      const d = new Date(dateStr);
-      if (isNaN(d)) return "";
-      return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      var d = new Date(dateStr);
+      if (isNaN(d.getTime())) return "";
+      var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      return d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
     }
 
-    async function loadFeed() {
-      try {
-        const res = await fetch(`${FEED_URL}?t=${Date.now()}`);
-        const xmlText = await res.text();
-        const doc = new DOMParser().parseFromString(xmlText, "text/xml");
-        const channelTitle = doc.querySelector("channel > title")?.textContent || "LinkedIn";
-        const items = Array.from(doc.querySelectorAll("item"));
+    function loadFeed() {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", FEED_URL + "?t=" + new Date().getTime(), true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            var parser = new DOMParser();
+            var doc = parser.parseFromString(xhr.responseText, "text/xml");
+            var channelNode = doc.querySelector("channel > title");
+            var channelTitle = channelNode ? channelNode.textContent : "LinkedIn";
+            var items = doc.querySelectorAll("item");
+            var parsed = [];
 
-        posts = items.map(item => {
-          const descHtml = item.querySelector("description")?.textContent || "";
-          const temp = document.createElement("div");
-          temp.innerHTML = descHtml;
+            for (var i = 0; i < items.length; i++) {
+              var item = items[i];
+              var descNode = item.querySelector("description");
+              var descHtml = descNode ? descNode.textContent : "";
+              var temp = document.createElement("div");
+              temp.innerHTML = descHtml;
 
-          const meta = temp.querySelector("[data-linkedin-post-meta]");
-          const author = meta?.getAttribute("data-linkedin-author-name") || channelTitle.replace(" LinkedIn Posts", "");
-          const paragraphs = Array.from(temp.querySelectorAll("p"))
-            .filter(p => !p.querySelector("em"))
-            .map(p => p.innerText.trim())
-            .filter(Boolean);
-          const img = temp.querySelector("img")?.getAttribute("src") || "";
-          const pubDate = item.querySelector("pubDate")?.textContent || "";
+              var meta = temp.querySelector("[data-linkedin-post-meta]");
+              var authorAttr = meta ? meta.getAttribute("data-linkedin-author-name") : "";
+              var author = authorAttr || channelTitle.replace(" LinkedIn Posts", "");
 
-          return {
-            author,
-            text: paragraphs.join("\n\n") || item.querySelector("title")?.textContent || "",
-            image: img,
-            date: formatDate(pubDate)
-          };
-        }).filter(p => p.text);
+              var pNodes = temp.querySelectorAll("p");
+              var lines = [];
+              for (var j = 0; j < pNodes.length; j++) {
+                if (!pNodes[j].querySelector("em")) {
+                  var txt = (pNodes[j].innerText || pNodes[j].textContent || "").trim();
+                  if (txt) lines.push(txt);
+                }
+              }
 
-        if (posts.length > 0) renderPost(0);
-      } catch (err) {
-        document.getElementById("text").textContent = "Unable to load LinkedIn feed.";
-      }
+              var imgNode = temp.querySelector("img");
+              var img = imgNode ? imgNode.getAttribute("src") : "";
+              var pubNode = item.querySelector("pubDate");
+              var pubDate = pubNode ? pubNode.textContent : "";
+              var titleNode = item.querySelector("title");
+
+              var bodyText = lines.join("\n\n") || (titleNode ? titleNode.textContent : "");
+              if (bodyText) {
+                parsed.push({
+                  author: author,
+                  text: bodyText,
+                  image: img || "",
+                  date: formatDate(pubDate)
+                });
+              }
+            }
+
+            if (parsed.length > 0) {
+              posts = parsed;
+              renderPost(0);
+            }
+          } catch (e) {
+            document.getElementById("text").textContent = "Error parsing LinkedIn feed.";
+          }
+        } else {
+          document.getElementById("text").textContent = "Unable to load LinkedIn feed (HTTP " + xhr.status + ").";
+        }
+      };
+      xhr.send();
     }
 
     function renderPost(index) {
       if (!posts.length) return;
       currentIndex = index % posts.length;
-      const post = posts[currentIndex];
-      const card = document.getElementById("card");
+      var post = posts[currentIndex];
+      var card = document.getElementById("card");
 
       card.style.opacity = 0;
-      setTimeout(() => {
+      setTimeout(function () {
         document.getElementById("author").textContent = post.author;
         document.getElementById("date").textContent = post.date;
         document.getElementById("text").textContent = post.text;
-        document.getElementById("counter").textContent = `Post ${currentIndex + 1} of ${posts.length}`;
+        document.getElementById("counter").textContent = "Post " + (currentIndex + 1) + " of " + posts.length;
 
-        const imgEl = document.getElementById("image");
+        var imgWrap = document.getElementById("imageWrap");
+        var imgEl = document.getElementById("image");
         if (post.image) {
           imgEl.src = post.image;
-          imgEl.style.display = "block";
+          imgWrap.style.display = "block";
         } else {
-          imgEl.style.display = "none";
+          imgWrap.style.display = "none";
         }
         card.style.opacity = 1;
       }, 300);
     }
 
     loadFeed();
-    setInterval(() => renderPost(currentIndex + 1), SLIDE_SECONDS * 1000);
+    setInterval(function () { renderPost(currentIndex + 1); }, SLIDE_SECONDS * 1000);
     setInterval(loadFeed, REFRESH_MINUTES * 60 * 1000);
   </script>
 </body>
