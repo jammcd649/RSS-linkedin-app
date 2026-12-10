@@ -30,8 +30,13 @@ function normalizeUrl(value, options = {}) {
     return null;
   }
 
+  const trimmed = String(value).trim();
+  if (trimmed.startsWith("./images/") || trimmed.startsWith("data:image/")) {
+    return trimmed;
+  }
+
   try {
-    const parsed = new URL(String(value).trim());
+    const parsed = new URL(trimmed);
     parsed.hash = "";
 
     if (!options.preserveSearch && /linkedin\.com$/i.test(parsed.hostname)) {
@@ -43,6 +48,7 @@ function normalizeUrl(value, options = {}) {
     return null;
   }
 }
+
 
 function normalizeDate(value) {
   if (!value) {
