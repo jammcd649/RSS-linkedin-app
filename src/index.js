@@ -14,6 +14,15 @@ const {
 } = require("./state");
 const { scrapeLinkedInPosts } = require("./scrape");
 
+function safeNormalizeMediaUrl(rawUrl, options = {}) {
+  if (!rawUrl) return null;
+  const trimmed = String(rawUrl).trim();
+  if (trimmed.startsWith("data:image/")) {
+    return trimmed;
+  }
+  return normalizeUrl(trimmed, options);
+}
+
 function buildNormalizedItem(rawItem, config, scrapedAt, sortRank) {
   const text = normalizeText(rawItem.text);
   const postUrl = normalizeUrl(rawItem.postUrl);
@@ -26,18 +35,20 @@ function buildNormalizedItem(rawItem, config, scrapedAt, sortRank) {
 
           return {
             type: attachment.type,
-            url: normalizeUrl(attachment.url, { preserveSearch: true }),
-            thumbnailUrl: normalizeUrl(attachment.thumbnailUrl, { preserveSearch: true }),
+            url: safeNormalizeMediaUrl(attachment.url, { preserveSearch: true }),
+            thumbnailUrl: safeNormalizeMediaUrl(attachment.thumbnailUrl, { preserveSearch: true }),
             title: normalizeText(attachment.title)
           };
         })
         .filter((attachment) => attachment && (attachment.url || attachment.thumbnailUrl))
     : [];
   const imageAttachment = attachments.find((attachment) => attachment.type === "image");
+  const videoAttachment = attachments.find((attachment) => attachment.type === "video");
   const imageUrl =
-    normalizeUrl(rawItem.imageUrl, { preserveSearch: true }) ||
+    safeNormalizeMediaUrl(rawItem.imageUrl, { preserveSearch: true }) ||
     imageAttachment?.thumbnailUrl ||
     imageAttachment?.url ||
+    videoAttachment?.thumbnailUrl ||
     null;
   const exactPublishedAt = normalizeDate(rawItem.publishedAt);
   const authorName = normalizeText(rawItem.authorName) || config.companyName;
@@ -53,7 +64,7 @@ function buildNormalizedItem(rawItem, config, scrapedAt, sortRank) {
     guid: createStableGuid({
       postUrl,
       text,
-      imageUrl,
+      imageUrl: imageUrl && imageUrl.startsWith("data:") ? null : imageUrl,
       sourceUrl: config.linkedinCompanyUrl
     }),
     title: buildItemTitle(text, config.feedTitle),
@@ -86,8 +97,24 @@ function guessExtension(contentType, url) {
 }
 
 async function downloadImageLocally(remoteUrl, imagesDir, userAgent) {
-  if (!remoteUrl || !/^https?:\/\//i.test(remoteUrl)) {
-    return remoteUrl || null;
+  if (!remoteUrl) {
+    return null;
+  }
+
+  if (remoteUrl.startsWith("data:image/")) {
+    const match = remoteUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+    if (!match) return null;
+    const ext = match[1].includes("png") ? ".png" : ".jpg";
+    const buffer = Buffer.from(match[2], "base64");
+    const hash = crypto.createHash("sha1").update(buffer).digest("hex").slice(0, 16);
+    const filename = `${hash}${ext}`;
+    await fs.writeFile(path.join(imagesDir, filename), buffer);
+    console.log(`[build] Saved captured video frame -> public/images/${filename}`);
+    return `./images/${filename}`;
+  }
+
+  if (!/^https?:\/\//i.test(remoteUrl)) {
+    return remoteUrl;
   }
 
   const hash = crypto.createHash("sha1").update(remoteUrl).digest("hex").slice(0, 16);
