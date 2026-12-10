@@ -57,10 +57,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-        
-        - name: Build RSS feed
-        continue-on-error: true
-        run: npm run build
 
       - name: Install npm dependencies
         run: npm ci
@@ -69,6 +65,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build RSS feed
+        continue-on-error: true
         run: npm run build
 
       - name: Show generated files
@@ -88,7 +85,7 @@ jobs:
           fi
 
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
           attempts=0
           max_attempts=3
 
