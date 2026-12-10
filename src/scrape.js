@@ -92,7 +92,7 @@ async function openBestAvailablePage(page, config) {
 }
 
 async function extractRawPosts(page, config) {
-  return page.evaluate(({ candidateLimit }) => {
+  return page.evaluate(async ({ candidateLimit }) => {
     const MAX_TEXT_LENGTH = 4000;
     const POST_URL_PATTERN = /linkedin\.com\/.*(\/posts\/|\/feed\/update\/urn:li:activity:)/i;
     const DOCUMENT_URL_PATTERN = /\.(pdf|pptx?|docx?|xlsx?)(?:$|[?#])/i;
@@ -157,7 +157,6 @@ async function extractRawPosts(page, config) {
       }
 
       try {
-        // LinkedIn activity IDs encode the publish timestamp in the high bits.
         const timestampMs = Number(BigInt(activityId) >> 22n);
 
         if (!Number.isFinite(timestampMs)) {
@@ -733,54 +732,114 @@ async function extractRawPosts(page, config) {
         .sort((left, right) => right.score - left.score);
     }
 
-    function collectVideoAttachments(container, postUrl) {
-      return Array.from(container.querySelectorAll("video"))
-        .map((video) => {
-          const sourceNode = video.querySelector("source[src]");
-          const videoUrl = cleanUrl(
-            video.currentSrc ||
-              video.getAttribute("src") ||
-              sourceNode?.getAttribute("src"),
-            { preserveSearch: true }
-          );
-          const thumbnailUrl = cleanUrl(video.getAttribute("poster"), {
-            preserveSearch: true
-          });
-          const nearestAnchor = video.closest("a[href]");
-          const anchorUrl = cleanUrl(nearestAnchor?.getAttribute("href") || nearestAnchor?.href, {
-            preserveSearch: true
-          });
-          const url =
-            videoUrl ||
-            (anchorUrl && !looksLikePostUrl(anchorUrl) ? anchorUrl : null) ||
-            postUrl ||
-            null;
-          const score =
-            (video.videoWidth || video.clientWidth || video.offsetWidth || 0) *
-            (video.videoHeight || video.clientHeight || video.offsetHeight || 0);
+    async function captureLaterVideoFrame(video, targetSeconds = 4) {
+      try {
+        const src =
+          video.currentSrc ||
+          video.getAttribute("src") ||
+          video.querySelector("source[src]")?.getAttribute("src");
+        if (!src || src.startsWith("blob:")) {
+          return null;
+        }
 
-          if (!url && !thumbnailUrl) {
-            return null;
-          }
+        const tempVideo = document.createElement("video");
+        tempVideo.crossOrigin = "anonymous";
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.preload = "auto";
+        tempVideo.src = src;
 
-          return {
-            type: "video",
-            url,
-            thumbnailUrl,
-            title: pickAttachmentTitle(
-              [
-                video.getAttribute("aria-label"),
-                video.getAttribute("title"),
-                nearestAnchor?.getAttribute("aria-label"),
-                nearestAnchor?.getAttribute("title"),
-                nearestAnchor?.textContent
-              ],
-              "LinkedIn video attachment"
-            ),
-            score
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("timeout")), 4500);
+          tempVideo.onloadedmetadata = () => {
+            clearTimeout(timer);
+            resolve();
           };
-        })
-        .filter(Boolean);
+          tempVideo.onerror = () => {
+            clearTimeout(timer);
+            reject(new Error("video error"));
+          };
+        });
+
+        const seekTo =
+          tempVideo.duration && Number.isFinite(tempVideo.duration)
+            ? Math.min(targetSeconds, Math.max(0.5, tempVideo.duration * 0.35))
+            : targetSeconds;
+
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("seek timeout")), 4500);
+          tempVideo.onseeked = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          tempVideo.currentTime = seekTo;
+        });
+
+        const width = tempVideo.videoWidth || 640;
+        const height = tempVideo.videoHeight || 360;
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(tempVideo, 0, 0, width, height);
+
+        return canvas.toDataURL("image/jpeg", 0.85);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function collectVideoAttachments(container, postUrl) {
+      const results = [];
+      for (const video of Array.from(container.querySelectorAll("video"))) {
+        const sourceNode = video.querySelector("source[src]");
+        const videoUrl = cleanUrl(
+          video.currentSrc ||
+            video.getAttribute("src") ||
+            sourceNode?.getAttribute("src"),
+          { preserveSearch: true }
+        );
+        const laterFrameDataUrl = await captureLaterVideoFrame(video, 4);
+        const thumbnailUrl =
+          laterFrameDataUrl ||
+          cleanUrl(video.getAttribute("poster"), {
+            preserveSearch: true
+          });
+        const nearestAnchor = video.closest("a[href]");
+        const anchorUrl = cleanUrl(nearestAnchor?.getAttribute("href") || nearestAnchor?.href, {
+          preserveSearch: true
+        });
+        const url =
+          videoUrl ||
+          (anchorUrl && !looksLikePostUrl(anchorUrl) ? anchorUrl : null) ||
+          postUrl ||
+          null;
+        const score =
+          (video.videoWidth || video.clientWidth || video.offsetWidth || 0) *
+          (video.videoHeight || video.clientHeight || video.offsetHeight || 0);
+
+        if (!url && !thumbnailUrl) {
+          continue;
+        }
+
+        results.push({
+          type: "video",
+          url,
+          thumbnailUrl,
+          title: pickAttachmentTitle(
+            [
+              video.getAttribute("aria-label"),
+              video.getAttribute("title"),
+              nearestAnchor?.getAttribute("aria-label"),
+              nearestAnchor?.getAttribute("title"),
+              nearestAnchor?.textContent
+            ],
+            "LinkedIn video attachment"
+          ),
+          score
+        });
+      }
+      return results;
     }
 
     function collectDocumentAttachments(container, postUrl) {
@@ -872,12 +931,12 @@ async function extractRawPosts(page, config) {
         .map(({ score, ...attachment }) => attachment);
     }
 
-    function extractAttachments(container, postUrl) {
+    async function extractAttachments(container, postUrl) {
       const documentAttachments = collectDocumentAttachments(container, postUrl);
       const documentPreviewUrls = new Set(
         documentAttachments.map((attachment) => attachment.thumbnailUrl).filter(Boolean)
       );
-      const videoAttachments = collectVideoAttachments(container, postUrl);
+      const videoAttachments = await collectVideoAttachments(container, postUrl);
       const videoThumbnailUrls = new Set(
         videoAttachments.map((attachment) => attachment.thumbnailUrl).filter(Boolean)
       );
@@ -1060,12 +1119,13 @@ async function extractRawPosts(page, config) {
     const candidateMap = new Map();
     const postUrlByActivityId = buildPostUrlIndex();
 
-    orderedContainers.forEach((container, index) => {
+    for (let index = 0; index < orderedContainers.length; index += 1) {
+      const container = orderedContainers[index];
       const extractedText = extractText(container);
       const postUrl = extractPostUrl(container, postUrlByActivityId);
       const publishedAt = extractTimestamp(container);
       const authorMetadata = extractAuthorMetadata(container);
-      const attachments = extractAttachments(container, postUrl);
+      const attachments = await extractAttachments(container, postUrl);
       const firstImageAttachment = attachments.find((attachment) => attachment.type === "image");
       const candidate = {
         text: extractedText.value,
@@ -1082,7 +1142,7 @@ async function extractRawPosts(page, config) {
       };
 
       if (isLowSignalMediaCandidate(candidate)) {
-        return;
+        continue;
       }
 
       const candidateKey = buildCandidateKey(candidate) || `index:${index}`;
@@ -1091,7 +1151,7 @@ async function extractRawPosts(page, config) {
         candidateKey,
         existing ? mergeCandidatePair(existing, candidate) : candidate
       );
-    });
+    }
 
     return Array.from(candidateMap.values())
       .sort((left, right) => left.sortIndex - right.sortIndex)
@@ -1126,7 +1186,7 @@ async function scrapeLinkedInPosts(config) {
 
     await autoScroll(page, config);
 
-     const rawPosts = await extractRawPosts(page, config);
+    const rawPosts = await extractRawPosts(page, config);
     const filteredPosts = rawPosts.filter(
       (post) =>
         !post.sharedByAuthorName &&
