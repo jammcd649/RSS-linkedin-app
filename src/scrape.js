@@ -9,7 +9,7 @@ async function autoScroll(page, config) {
     const beforeHeight = await page.evaluate(() => document.body.scrollHeight);
 
     await page.evaluate(() => {
-      window.scrollBy(0, window.innerHeight * 0.85);
+      window.scrollBy(0, window.innerHeight * 0.75);
     });
 
     await page.waitForTimeout(config.scrollDelayMs);
@@ -218,6 +218,18 @@ async function extractRawPosts(page, config) {
       } catch (error) {
         return null;
       }
+    }
+
+    function getRawImageSrc(image) {
+      if (!image) return null;
+      return (
+        image.getAttribute("data-delayed-url") ||
+        image.getAttribute("data-src") ||
+        image.getAttribute("data-ghost-url") ||
+        image.currentSrc ||
+        image.getAttribute("src") ||
+        null
+      );
     }
 
     function titleCaseFromSlug(value) {
@@ -596,37 +608,52 @@ async function extractRawPosts(page, config) {
       return null;
     }
 
-    function isDecorativeImageAsset(src, alt) {
-      const fingerprint = `${src || ""} ${alt || ""}`;
+    function isDecorativeImageAsset(src, alt, imageNode) {
+      const srcStr = String(src || "");
+      const altStr = String(alt || "");
 
-      if (/static\.licdn\.com\/aero-v1\/sc\//i.test(src || "")) {
+      if (/static\.licdn\.com\/aero-v1\/sc\//i.test(srcStr)) {
         return true;
       }
 
-      return /avatar|profile|logo|ghost|emoji|icon|reaction|like|comment|repost|send|share/i.test(
-        fingerprint
-      );
+      if (/company-logo_|profile-displayphoto|entity-photo/i.test(srcStr)) {
+        return true;
+      }
+
+      if (/^(like|comment|repost|send|share|reaction|emoji)$/i.test(altStr.trim())) {
+        return true;
+      }
+
+      if (imageNode && imageNode.closest("a[href*='/company/'], a[href*='/in/']")) {
+        const w = imageNode.naturalWidth || imageNode.width || 0;
+        if (w > 0 && w <= 120) {
+          return true;
+        }
+      }
+
+      return false;
     }
 
     function extractImageUrl(container) {
       const candidates = Array.from(container.querySelectorAll("img"))
         .map((image) => {
-          const src = cleanUrl(image.currentSrc || image.getAttribute("src"), {
+          const src = cleanUrl(getRawImageSrc(image), {
             preserveSearch: true
           });
           const alt = normalizeWhitespace(image.getAttribute("alt") || "");
-          const width = image.naturalWidth || image.width || 0;
-          const height = image.naturalHeight || image.height || 0;
-          const score = width * height;
+          const width = image.naturalWidth || image.width || 100;
+          const height = image.naturalHeight || image.height || 100;
+          const isFeedImage = /feedshare-shrink|media\.licdn\.com\/dms\/image/i.test(src || "");
+          const score = width * height + (isFeedImage ? 500000 : 0);
 
-          return { src, alt, score };
+          return { src, alt, score, image };
         })
-        .filter(({ src, alt }) => {
+        .filter(({ src, alt, image }) => {
           if (!src || src.startsWith("data:")) {
             return false;
           }
 
-          return !isDecorativeImageAsset(src, alt);
+          return !isDecorativeImageAsset(src, alt, image);
         })
         .sort((left, right) => right.score - left.score);
 
@@ -685,59 +712,74 @@ async function extractRawPosts(page, config) {
 
       return Array.from(node.querySelectorAll("img"))
         .map((image) => {
-          const url = cleanUrl(image.currentSrc || image.getAttribute("src"), {
+          const url = cleanUrl(getRawImageSrc(image), {
             preserveSearch: true
           });
           const alt = normalizeWhitespace(image.getAttribute("alt") || "");
-          const width = image.naturalWidth || image.width || image.clientWidth || 0;
-          const height = image.naturalHeight || image.height || image.clientHeight || 0;
+          const width = image.naturalWidth || image.width || image.clientWidth || 100;
+          const height = image.naturalHeight || image.height || image.clientHeight || 100;
           const score = width * height;
 
           return {
             url,
             alt,
-            score
+            score,
+            image
           };
         })
-        .filter(({ url, alt }) => url && !isDecorativeImageAsset(url, alt))
+        .filter(({ url, alt, image }) => url && !isDecorativeImageAsset(url, alt, image))
         .sort((left, right) => right.score - left.score);
     }
 
     function collectImageAttachments(container) {
       return Array.from(container.querySelectorAll("img"))
         .map((image) => {
-          const url = cleanUrl(image.currentSrc || image.getAttribute("src"), {
+          const url = cleanUrl(getRawImageSrc(image), {
             preserveSearch: true
           });
           const alt = normalizeWhitespace(image.getAttribute("alt") || "");
-          const width = image.naturalWidth || image.width || 0;
-          const height = image.naturalHeight || image.height || 0;
-          const score = width * height;
+          const width = image.naturalWidth || image.width || 100;
+          const height = image.naturalHeight || image.height || 100;
+          const isFeedImage = /feedshare-shrink|media\.licdn\.com\/dms\/image/i.test(url || "");
+          const score = width * height + (isFeedImage ? 500000 : 0);
 
           return {
             type: "image",
             url,
             thumbnailUrl: url,
             title: pickAttachmentTitle([alt], "LinkedIn post image"),
-            score
+            score,
+            image
           };
         })
-        .filter(({ url, title }) => {
+        .filter(({ url, title, image }) => {
           if (!url || url.startsWith("data:")) {
             return false;
           }
 
-          return !isDecorativeImageAsset(url, title || "");
+          return !isDecorativeImageAsset(url, title || "", image);
         })
-        .sort((left, right) => right.score - left.score);
+        .sort((left, right) => right.score - left.score)
+        .map(({ image, ...rest }) => rest);
     }
 
     async function captureLaterVideoFrame(video, targetSeconds = 4) {
       try {
-        const src =
+        let src =
           video.currentSrc ||
           video.getAttribute("src") ||
+          video.getAttribute("data-delayed-url") ||
           video.querySelector("source[src]")?.getAttribute("src");
+
+        if (!src && video.getAttribute("data-sources")) {
+          try {
+            const sources = JSON.parse(video.getAttribute("data-sources"));
+            if (Array.isArray(sources) && sources[0]?.src) {
+              src = sources[0].src;
+            }
+          } catch (e) {}
+        }
+
         if (!src || src.startsWith("blob:")) {
           return null;
         }
@@ -750,7 +792,7 @@ async function extractRawPosts(page, config) {
         tempVideo.src = src;
 
         await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("timeout")), 4500);
+          const timer = setTimeout(() => reject(new Error("timeout")), 5000);
           tempVideo.onloadedmetadata = () => {
             clearTimeout(timer);
             resolve();
@@ -767,7 +809,7 @@ async function extractRawPosts(page, config) {
             : targetSeconds;
 
         await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("seek timeout")), 4500);
+          const timer = setTimeout(() => reject(new Error("seek timeout")), 5000);
           tempVideo.onseeked = () => {
             clearTimeout(timer);
             resolve();
@@ -796,13 +838,14 @@ async function extractRawPosts(page, config) {
         const videoUrl = cleanUrl(
           video.currentSrc ||
             video.getAttribute("src") ||
+            video.getAttribute("data-delayed-url") ||
             sourceNode?.getAttribute("src"),
           { preserveSearch: true }
         );
         const laterFrameDataUrl = await captureLaterVideoFrame(video, 4);
         const thumbnailUrl =
           laterFrameDataUrl ||
-          cleanUrl(video.getAttribute("poster"), {
+          cleanUrl(video.getAttribute("poster") || video.getAttribute("data-poster-url"), {
             preserveSearch: true
           });
         const nearestAnchor = video.closest("a[href]");
@@ -989,7 +1032,14 @@ async function extractRawPosts(page, config) {
 
     function choosePrimaryImageUrl(imageUrl, attachments) {
       const imageAttachment = (attachments || []).find((attachment) => attachment.type === "image");
-      return imageAttachment?.url || imageAttachment?.thumbnailUrl || imageUrl || null;
+      const videoAttachment = (attachments || []).find((attachment) => attachment.type === "video");
+      return (
+        imageAttachment?.url ||
+        imageAttachment?.thumbnailUrl ||
+        videoAttachment?.thumbnailUrl ||
+        imageUrl ||
+        null
+      );
     }
 
     function scoreCandidate(candidate) {
@@ -1127,6 +1177,7 @@ async function extractRawPosts(page, config) {
       const authorMetadata = extractAuthorMetadata(container);
       const attachments = await extractAttachments(container, postUrl);
       const firstImageAttachment = attachments.find((attachment) => attachment.type === "image");
+      const firstVideoAttachment = attachments.find((attachment) => attachment.type === "video");
       const candidate = {
         text: extractedText.value,
         textFromSelector: extractedText.fromSelector,
@@ -1136,7 +1187,10 @@ async function extractRawPosts(page, config) {
         authorUrl: authorMetadata.authorUrl,
         sharedByAuthorName: authorMetadata.sharedByAuthorName,
         sharedByAuthorUrl: authorMetadata.sharedByAuthorUrl,
-        imageUrl: firstImageAttachment?.url || extractImageUrl(container),
+        imageUrl:
+          firstImageAttachment?.url ||
+          firstVideoAttachment?.thumbnailUrl ||
+          extractImageUrl(container),
         attachments,
         sortIndex: index
       };
