@@ -30,7 +30,7 @@
       border-radius: 16px;
       width: 100%;
       height: 100%;
-      padding: 22px 26px;
+      padding: 24px 28px 20px 28px;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
@@ -56,7 +56,7 @@
       display: flex;
       -webkit-align-items: center;
       align-items: center;
-      font-size: 22px;
+      font-size: 24px;
       font-weight: 700;
     }
     .li-badge {
@@ -65,15 +65,15 @@
       font-weight: 800;
       padding: 3px 10px;
       border-radius: 6px;
-      font-size: 19px;
+      font-size: 20px;
       margin-right: 12px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
     .date {
       color: #94a3b8;
-      font-size: 18px;
-      margin-left: 12px;
+      font-size: 19px;
+      margin-left: 14px;
       white-space: nowrap;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
@@ -83,17 +83,15 @@
       display: flex;
       -webkit-flex-direction: row;
       flex-direction: row;
-      -webkit-align-items: stretch;
-      align-items: stretch;
       -webkit-flex: 1;
       flex: 1;
-      min-height: 0;
       overflow: hidden;
+      min-height: 0;
     }
-    .post-image-wrap {
+    .media-pane {
       width: 44%;
       height: 100%;
-      margin-right: 22px;
+      margin-right: 24px;
       background: #0f172a;
       border-radius: 12px;
       border: 1px solid #334155;
@@ -106,27 +104,26 @@
       height: 100%;
       object-fit: cover;
       object-position: center;
+      display: block;
     }
-    .post-text-wrap {
+    .text-pane {
       -webkit-flex: 1;
       flex: 1;
-      min-width: 0;
       height: 100%;
       overflow: hidden;
       display: -webkit-flex;
       display: flex;
       -webkit-flex-direction: column;
       flex-direction: column;
-      -webkit-justify-content: flex-start;
-      justify-content: flex-start;
+      -webkit-justify-content: center;
+      justify-content: center;
     }
     .post-text {
-      font-size: 21px;
+      font-size: 22px;
       line-height: 1.42;
       color: #f1f5f9;
       white-space: pre-line;
       word-wrap: break-word;
-      overflow: hidden;
     }
     .footer {
       margin-top: 14px;
@@ -134,12 +131,40 @@
       border-top: 1px solid #334155;
       display: -webkit-flex;
       display: flex;
+      -webkit-align-items: center;
+      align-items: center;
       -webkit-justify-content: space-between;
       justify-content: space-between;
       color: #94a3b8;
       font-size: 17px;
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
+    }
+    .qr-box {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+    }
+    .qr-label {
+      margin-right: 12px;
+      text-align: right;
+      line-height: 1.3;
+    }
+    .qr-label strong {
+      display: block;
+      color: #f8fafc;
+      font-size: 16px;
+    }
+    .qr-label span {
+      font-size: 14px;
+      color: #94a3b8;
+    }
+    .qr-frame {
+      background: #ffffff;
+      padding: 5px;
+      border-radius: 8px;
+      line-height: 0;
     }
   </style>
 </head>
@@ -154,27 +179,45 @@
         <div class="date" id="date">Loading...</div>
       </div>
       <div class="content">
-        <div class="post-image-wrap" id="imageWrap" style="display:none;">
+        <div class="media-pane" id="imageWrap" style="display:none;">
           <img class="post-image" id="image" referrerpolicy="no-referrer" alt="" />
         </div>
-        <div class="post-text-wrap">
+        <div class="text-pane" id="textPane">
           <div class="post-text" id="text">Fetching latest LinkedIn posts...</div>
         </div>
       </div>
       <div class="footer">
         <span id="counter"></span>
-        <span>Follow us on LinkedIn</span>
+        <div class="qr-box">
+          <div class="qr-label">
+            <strong>Follow us on LinkedIn</strong>
+            <span>Scan to view updates</span>
+          </div>
+          <div class="qr-frame">
+            <img id="qrImg" width="64" height="64" alt="LinkedIn QR Code" />
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     var FEED_URL = "./feed.xml";
+    var LINKEDIN_PAGE_URL = "https://www.linkedin.com/company/press-red-rentals-limited/";
     var SLIDE_SECONDS = 12;
     var REFRESH_MINUTES = 15;
 
     var posts = [];
     var currentIndex = 0;
+
+    (function initQrCode() {
+      var qrEl = document.getElementById("qrImg");
+      var encoded = encodeURIComponent(LINKEDIN_PAGE_URL);
+      qrEl.src = "https://api.qrserver.com/v1/create-qr-code/?size=128x128&data=" + encoded;
+      qrEl.onerror = function () {
+        document.querySelector(".qr-frame").style.display = "none";
+      };
+    })();
 
     function formatDate(dateStr) {
       var d = new Date(dateStr);
@@ -191,13 +234,34 @@
         .trim();
     }
 
-    function fitTextToBox(textEl, containerEl) {
-      var sizes = [22, 20, 18, 16, 15, 14];
-      for (var i = 0; i < sizes.length; i++) {
-        textEl.style.fontSize = sizes[i] + "px";
-        if (textEl.scrollHeight <= containerEl.clientHeight) {
-          break;
+    function isImageTooDark(imgElement) {
+      try {
+        var canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(imgElement, 0, 0, 32, 32);
+        var data = ctx.getImageData(0, 0, 32, 32).data;
+        var total = 0;
+        var count = data.length / 4;
+        for (var i = 0; i < data.length; i += 4) {
+          total += (data[i] + data[i + 1] + data[i + 2]) / 3;
         }
+        return (total / count) < 14;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function fitTextToBox() {
+      var pane = document.getElementById("textPane");
+      var textEl = document.getElementById("text");
+      var size = 22;
+      textEl.style.fontSize = size + "px";
+
+      while (textEl.scrollHeight > pane.clientHeight && size > 13) {
+        size -= 1;
+        textEl.style.fontSize = size + "px";
       }
     }
 
@@ -280,27 +344,34 @@
       setTimeout(function () {
         document.getElementById("author").textContent = post.author;
         document.getElementById("date").textContent = post.date;
-        var textEl = document.getElementById("text");
-        var textWrap = textEl.parentElement;
-        textEl.textContent = post.text;
+        document.getElementById("text").textContent = post.text;
         document.getElementById("counter").textContent = "Post " + (currentIndex + 1) + " of " + posts.length;
 
         var imgWrap = document.getElementById("imageWrap");
         var imgEl = document.getElementById("image");
 
+        imgEl.onload = function () {
+          if (isImageTooDark(imgEl)) {
+            imgWrap.style.display = "none";
+          } else {
+            imgWrap.style.display = "block";
+          }
+          fitTextToBox();
+        };
+
         imgEl.onerror = function () {
           imgWrap.style.display = "none";
-          fitTextToBox(textEl, textWrap);
+          fitTextToBox();
         };
 
         if (post.image) {
-          imgEl.src = post.image;
           imgWrap.style.display = "block";
+          imgEl.src = post.image;
         } else {
           imgWrap.style.display = "none";
         }
 
-        fitTextToBox(textEl, textWrap);
+        fitTextToBox();
         card.style.opacity = 1;
       }, 300);
     }
