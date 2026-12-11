@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telford Weather</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      color: #ffffff;
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+    }
+    .weather-box {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      padding: 12px 24px;
+      border-top: 1px solid #262626;
+      border-bottom: 1px solid #262626;
+      width: 85%;
+    }
+    .icon {
+      font-size: 46px;
+      margin-right: 18px;
+      line-height: 1;
+    }
+    .details {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+    }
+    .temp-row {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: baseline;
+      align-items: baseline;
+    }
+    .temp {
+      font-size: 42px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-right: 12px;
+    }
+    .city {
+      font-size: 20px;
+      font-weight: 600;
+      color: #ef4444;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .desc {
+      font-size: 20px;
+      color: #a3a3a3;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="weather-box">
+    <div class="icon" id="icon">⛅</div>
+    <div class="details">
+      <div class="temp-row">
+        <span class="temp" id="temp">--°C</span>
+        <span class="city">Telford</span>
+      </div>
+      <div class="desc" id="desc">Loading weather...</div>
+    </div>
+  </div>
+
+  <script>
+    // Telford, UK coordinates
+    var LAT = "52.6784";
+    var LON = "-2.4453";
+    var API_URL = "https://open-meteo.com" + LAT + "&longitude=" + LON + "&current_weather=true";
+
+    function decodeWeather(code, isDay) {
+      if (code === 0) return { text: "Clear Sky", icon: isDay ? "☀️" : "🌙" };
+      if (code === 1 || code === 2) return { text: "Partly Cloudy", icon: isDay ? "⛅" : "☁️" };
+      if (code === 3) return { text: "Overcast", icon: "☁️" };
+      if (code === 45 || code === 48) return { text: "Foggy", icon: "🌫️" };
+      if (code >= 51 && code <= 57) return { text: "Drizzle", icon: "🌦️" };
+      if (code >= 61 && code <= 67) return { text: "Rain", icon: "🌧️" };
+      if (code >= 71 && code <= 77) return { text: "Snow", icon: "❄️" };
+      if (code >= 80 && code <= 82) return { text: "Rain Showers", icon: "🌦️" };
+      if (code >= 95) return { text: "Thunderstorm", icon: "⛈️" };
+      return { text: "Cloudy", icon: "☁️" };
+    }
+
+    function fetchWeather() {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", API_URL + "&t=" + new Date().getTime(), true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            var cw = data.current_weather;
+            var info = decodeWeather(cw.weathercode, cw.is_day === 1);
+            document.getElementById("temp").textContent = Math.round(cw.temperature) + "°C";
+            document.getElementById("desc").textContent = info.text + " • Wind " + Math.round(cw.windspeed) + " km/h";
+            document.getElementById("icon").textContent = info.icon;
+          } catch (e) {
+            document.getElementById("desc").textContent = "Weather unavailable";
+          }
+        }
+      };
+      xhr.send();
+    }
+
+    fetchWeather();
+    setInterval(fetchWeather, 30 * 60 * 1000);
+  </script>
+</body>
+</html>
