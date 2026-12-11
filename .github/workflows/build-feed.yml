@@ -59,7 +59,10 @@ jobs:
         run: npm ci
 
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
+          npx playwright install --with-deps chromium
+
 
       - name: Build RSS feed
         continue-on-error: true
