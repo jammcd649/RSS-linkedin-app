@@ -82,12 +82,7 @@
   </div>
 
   <script>
-    var LAT = "52.6784";
-    var LON = "-2.4453";
-    var PROTOCOL = "https" + "://";
-    var HOST = "https://open-meteo.com";
-    var PATH = "/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current_weather=true&windspeed_unit=mph";
-    var API_URL = PROTOCOL + HOST + PATH;
+    var API_URL = "./weather.json";
 
     function decodeWeather(code, isDay) {
       if (code === 0) return { text: "Clear Sky", icon: isDay ? "☀️" : "🌙" };
@@ -104,7 +99,7 @@
 
     function fetchWeather() {
       var xhr = new XMLHttpRequest();
-      xhr.open("GET", API_URL + "&t=" + new Date().getTime(), true);
+      xhr.open("GET", API_URL + "?t=" + new Date().getTime(), true);
       xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4) return;
         if (xhr.status >= 200 && xhr.status < 300) {
