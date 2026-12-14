@@ -82,10 +82,12 @@
   </div>
 
   <script>
-    // Telford, UK coordinates
     var LAT = "52.6784";
     var LON = "-2.4453";
-    var API_URL = "https://open-meteo.com" + LAT + "&longitude=" + LON + "&current_weather=true";
+    var PROTOCOL = "https" + "://";
+    var HOST = "https://open-meteo.com";
+    var PATH = "/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current_weather=true&windspeed_unit=mph";
+    var API_URL = PROTOCOL + HOST + PATH;
 
     function decodeWeather(code, isDay) {
       if (code === 0) return { text: "Clear Sky", icon: isDay ? "☀️" : "🌙" };
@@ -111,11 +113,13 @@
             var cw = data.current_weather;
             var info = decodeWeather(cw.weathercode, cw.is_day === 1);
             document.getElementById("temp").textContent = Math.round(cw.temperature) + "°C";
-            document.getElementById("desc").textContent = info.text + " • Wind " + Math.round(cw.windspeed) + " km/h";
+            document.getElementById("desc").textContent = info.text + " • Wind " + Math.round(cw.windspeed) + " mph";
             document.getElementById("icon").textContent = info.icon;
           } catch (e) {
             document.getElementById("desc").textContent = "Weather unavailable";
           }
+        } else {
+          document.getElementById("desc").textContent = "HTTP " + xhr.status;
         }
       };
       xhr.send();
