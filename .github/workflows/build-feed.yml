@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "public/index.html"
+      - "public/weather.html"
   schedule:
     - cron: "7,37 * * * *"
 
@@ -60,13 +61,16 @@ jobs:
 
       - name: Install Playwright Chromium
         run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft*.list
+          sudo rm -f /etc/apt/sources.list.d/microsoft*
           npx playwright install --with-deps chromium
-
 
       - name: Build RSS feed
         continue-on-error: true
         run: npm run build
+
+      - name: Fetch Telford weather
+        continue-on-error: true
+        run: curl -s "https://api.open-meteo.com/v1/forecast?latitude=52.6784&longitude=-2.4453&current_weather=true&windspeed_unit=mph" -o public/weather.json
 
       - name: Show generated files
         run: |
@@ -78,20 +82,20 @@ jobs:
 
       - name: Commit updated feed artifacts
         run: |
-          if git diff --quiet -- data/feed.json public/feed.xml && [ -z "$(git status --porcelain -- public/images)" ]; then
+          if git diff --quiet -- data/feed.json public/feed.xml public/weather.json && [ -z "$(git status --porcelain -- public/images)" ]; then
             echo "No feed changes detected."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
-          git add data/feed.json public/feed.xml public/images
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/feed.json public/feed.xml public/weather.json public/images
           git commit -m "chore: update LinkedIn RSS feed" || true
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Package Pages artifact
-        run: tar -cvf /tmp/artifact.tar -C public .
+        run: tar --dereference -cvf /tmp/artifact.tar -C public .
 
       - name: Upload Pages artifact
         uses: actions/upload-artifact@v4
